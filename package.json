@@ -1,6 +1,6 @@
 {
   "name": "binify",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Personal bin collection companion for Windows.",
   "author": "Binify",
   "main": "desktop/main.cjs",
@@ -16,7 +16,7 @@
     "icon": "build/icon.ico",
     "files": ["index.html", "styles.css", "app.js", "schedule-data.js", "manifest.webmanifest", "sw.js", "icons/**/*", "build/icon.ico", "desktop/**/*", "package.json"],
     "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "oneClick": true, "perMachine": false, "allowToChangeInstallationDirectory": false },
+    "nsis": { "oneClick": true, "perMachine": false, "allowToChangeInstallationDirectory": false, "createStartMenuShortcut": true, "shortcutName": "Binify" },
     "publish": [{ "provider": "github", "owner": "EnterTheVortex90", "repo": "binify" }]
   },
   "devDependencies": { "electron": "^37.2.6", "electron-builder": "^26.0.12" },

@@ -5,7 +5,10 @@ const path = require('node:path');
 const { bins, schedule } = require('../schedule-data.js');
 
 let mainWindow; let tray; let isQuitting = false; let reminderTimer; let preferences;
-const defaults = { notifications: true, startupConfigured: false, sentReminders: {} };
+const APP_ID = 'com.enterthevortex90.binify';
+// Must be set before any window or toast notification is created. It matches the NSIS installer identity.
+app.setAppUserModelId(APP_ID);
+const defaults = { notifications: true, startupConfigured: false, notificationRegistrationSent: false, sentReminders: {} };
 const storePath = () => path.join(app.getPath('userData'), 'preferences.json');
 function loadPreferences() { try { return { ...defaults, ...JSON.parse(fs.readFileSync(storePath(), 'utf8')) }; } catch { return { ...defaults }; } }
 function savePreferences(next) { preferences = { ...preferences, ...next }; fs.writeFileSync(storePath(), JSON.stringify(preferences, null, 2)); mainWindow?.webContents.send('preferences:changed', preferences); return preferences; }
@@ -18,6 +21,12 @@ function flashReminder() {
   setTimeout(() => mainWindow?.flashFrame(false), 4_000);
 }
 function notify(title, body, key) { if (!preferences.notifications || preferences.sentReminders[key]) return; new Notification({ title, body, silent: false }).show(); flashReminder(); savePreferences({ sentReminders: { ...preferences.sentReminders, [key]: true } }); }
+function registerNotifications() {
+  if (!preferences.notifications || preferences.notificationRegistrationSent) return;
+  new Notification({ title: 'Binify notifications are ready', body: 'You will be reminded at 18:00 the night before and 07:00 on collection day.', silent: false }).show();
+  flashReminder();
+  savePreferences({ notificationRegistrationSent: true });
+}
 function checkCollectionReminders() {
   const now = new Date(); const hour = now.getHours(); const today = schedule.find(item => item.date === dateKey(now));
   const tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1); const tomorrowItem = schedule.find(item => item.date === dateKey(tomorrow));
@@ -41,7 +50,7 @@ app.whenReady().then(() => {
   preferences = loadPreferences();
   // Enable Windows startup once only. If the user later disables it in Windows Settings, Binify respects that choice.
   if (!preferences.startupConfigured) { app.setLoginItemSettings({ openAtLogin: true }); preferences.startupConfigured = true; fs.writeFileSync(storePath(), JSON.stringify(preferences, null, 2)); }
-  createWindow(); createTray(); configureUpdates(); checkCollectionReminders(); reminderTimer = setInterval(checkCollectionReminders, 60_000); checkForUpdates(); setInterval(() => checkForUpdates(), 4 * 60 * 60 * 1000);
+  createWindow(); createTray(); configureUpdates(); setTimeout(registerNotifications, 1_500); checkCollectionReminders(); reminderTimer = setInterval(checkCollectionReminders, 60_000); checkForUpdates(); setInterval(() => checkForUpdates(), 4 * 60 * 60 * 1000);
 });
 app.on('window-all-closed', event => event.preventDefault());
 app.on('before-quit', () => { isQuitting = true; clearInterval(reminderTimer); });
