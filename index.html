@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b1f1a" />
+    <meta name="description" content="Your personal bin collection reminders." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.svg" />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>Binify - My Bin Collection</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="site-header">
+        <div class="brand-mark" aria-hidden="true">♻</div>
+        <div><p class="eyebrow">Your collection reminder</p><h1>Binify</h1></div>
+        <div id="notification-control" class="notification-control" hidden>
+          <button id="notification-bell" class="bell-button" type="button" aria-label="Notification options" aria-expanded="false">🔔</button>
+          <div id="notification-menu" class="notification-menu" hidden>
+            <p>Collection alerts</p>
+            <button data-notifications="on" type="button"><strong>On</strong><span>18:00 night before · 07:00 collection day</span></button>
+            <button data-notifications="off" type="button"><strong>Off</strong><span>No Windows notifications</span></button>
+          </div>
+        </div>
+      </header>
+
+      <section class="next-card" aria-labelledby="next-title">
+        <p class="eyebrow" id="next-title">Next collection</p>
+        <div id="next-collection" aria-live="polite"></div>
+      </section>
+
+      <section id="desktop-following" class="desktop-following" hidden aria-label="Collection after next"></section>
+
+      <section id="calendar-status" class="calendar-status" aria-live="polite"></section>
+
+      <section class="upcoming" aria-labelledby="upcoming-title">
+        <div class="section-heading"><h2 id="upcoming-title">Coming up</h2><span>Next 3 collections</span></div>
+        <div id="upcoming-list" class="collection-list"></div>
+      </section>
+
+      <section class="legend" aria-labelledby="legend-title">
+        <h2 id="legend-title">Your bins</h2>
+        <div id="bin-legend" class="bin-legend"></div>
+      </section>
+
+      <footer class="app-footer">
+        <span id="connection-status" class="connection-status">Checking connection…</span>
+        <button id="refresh-app" class="refresh-button" type="button">Refresh app</button>
+      </footer>
+    </main>
+    <script src="./schedule-data.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

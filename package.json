@@ -1,0 +1,24 @@
+{
+  "name": "binify",
+  "version": "1.0.4",
+  "description": "Personal bin collection companion for Windows.",
+  "author": "Binify",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "package:win": "electron-builder --win nsis",
+    "dist": "electron-builder --win nsis",
+    "check": "node --check app.js && node --check schedule-data.js && node --check desktop/main.cjs && node --check desktop/preload.cjs"
+  },
+  "build": {
+    "appId": "com.enterthevortex90.binify",
+    "productName": "Binify",
+    "icon": "build/icon.ico",
+    "files": ["index.html", "styles.css", "app.js", "schedule-data.js", "manifest.webmanifest", "sw.js", "icons/**/*", "build/icon.ico", "desktop/**/*", "package.json"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
+    "nsis": { "oneClick": true, "perMachine": false, "allowToChangeInstallationDirectory": false },
+    "publish": [{ "provider": "github", "owner": "EnterTheVortex90", "repo": "binify" }]
+  },
+  "devDependencies": { "electron": "^37.2.6", "electron-builder": "^26.0.12" },
+  "dependencies": { "electron-updater": "^6.6.2" }
+}

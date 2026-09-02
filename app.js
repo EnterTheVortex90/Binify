@@ -1,0 +1,51 @@
+const { bins, schedule: rawSchedule } = window.BinifySchedule;
+const schedule = rawSchedule.map(collection => ({ ...collection, date: new Date(`${collection.date}T00:00:00`) }));
+const format = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+function binIcon(type) {
+  const { colour, label } = bins[type];
+  return `<svg class="bin-icon" viewBox="0 0 32 40" role="img" aria-label="${label} bin"><path d="M7 10h18l-1.8 24H8.8z" fill="${colour}" stroke="#ffffff" stroke-opacity=".72" stroke-width="1.5"/><path d="M5 7h22v4H5z" fill="${colour}" stroke="#ffffff" stroke-opacity=".78" stroke-width="1.5"/><path d="M13 5h6" stroke="#ffffff" stroke-opacity=".8" stroke-width="1.5" stroke-linecap="round"/><path d="M11 14v15M16 14v15M21 14v15" stroke="#ffffff" stroke-opacity=".23" stroke-width="1"/><circle cx="10.5" cy="35" r="2.5" fill="#d8e4df"/><circle cx="21.5" cy="35" r="2.5" fill="#d8e4df"/></svg>`;
+}
+function binPills(types, compact = false) { const labels = { food: 'Food', garden: 'Garden', general: 'General', glass: 'Glass', recycling: 'Recycle' }; return types.map(type => `<span class="bin-pill">${binIcon(type)}${compact ? labels[type] : bins[type].label}</span>`).join(''); }
+const lastCollectionDate = schedule.at(-1).date;
+function dayLabel(days, hour) { return days === 0 ? 'Collection day - bins should be out' : days === 1 && hour >= 18 ? 'Put your bins out tonight' : days === 1 ? 'Collection tomorrow' : `In ${days} days`; }
+function setCalendarStatus(today) {
+  const status = document.querySelector('#calendar-status');
+  const daysRemaining = Math.ceil((lastCollectionDate - today) / 86400000);
+  status.className = 'calendar-status';
+  if (daysRemaining < 0) { status.classList.add('expired'); status.textContent = 'This collection calendar has ended. Add the new calendar when it is available.'; }
+  else if (daysRemaining <= 31) { status.classList.add('warning'); status.textContent = `Your calendar ends in ${daysRemaining} days. Add the next calendar when it is available.`; }
+  else status.textContent = 'Your current collection calendar runs until August 2027.';
+}
+function render() {
+  const now = new Date(); const today = new Date(now); today.setHours(0, 0, 0, 0);
+  const upcoming = schedule.filter(collection => collection.date >= today).slice(0, 4);
+  const next = upcoming[0];
+  setCalendarStatus(today);
+  if (!next) { document.querySelector('#next-collection').innerHTML = '<p class="next-date">Calendar needs updating</p><p class="countdown">There are no future collection dates available.</p>'; return; }
+  const days = Math.round((next.date - today) / 86400000);
+  const card = document.querySelector('.next-card');
+  card.classList.remove('today', 'tomorrow', 'tonight');
+  if (days === 0) card.classList.add('today'); else if (days === 1 && now.getHours() >= 18) card.classList.add('tonight'); else if (days === 1) card.classList.add('tomorrow');
+  document.querySelector('#next-collection').innerHTML = `<p class="next-date">${format.format(next.date)}</p><p class="countdown">${dayLabel(days, now.getHours())}</p><div class="bin-row">${binPills(next.types, Boolean(window.binifyDesktop))}</div>`;
+  document.querySelector('#upcoming-list').innerHTML = upcoming.slice(1, 4).map(({ date, types }) => `<article class="collection-row"><div class="date-box"><strong>${date.getDate()}</strong><span>${shortMonth.format(date)}</span></div><div class="row-content"><div class="bin-row">${types.map(binIcon).join('')}</div><p>${types.map(type => bins[type].label).join(' · ')}</p></div></article>`).join('');
+  document.querySelector('#bin-legend').innerHTML = Object.entries(bins).map(([type, bin]) => `<div class="legend-item">${binIcon(type)}<span>${bin.label}</span></div>`).join('');
+  const following = document.querySelector('#desktop-following');
+  if (window.binifyDesktop && upcoming[1]) { following.hidden = false; following.innerHTML = `<p class="eyebrow">After that</p><div class="following-row"><strong>${format.format(upcoming[1].date)}</strong><div class="following-bins">${binPills(upcoming[1].types, true)}</div></div>`; }
+}
+render();
+function updateConnectionStatus() { const status = document.querySelector('#connection-status'); const online = navigator.onLine; status.className = `connection-status${online ? '' : ' offline'}`; status.textContent = online ? 'Online - calendar available offline' : 'Offline - using saved calendar'; }
+window.addEventListener('online', updateConnectionStatus);
+window.addEventListener('offline', updateConnectionStatus);
+updateConnectionStatus();
+document.querySelector('#refresh-app').addEventListener('click', async () => { const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.reload(); });
+if (!window.binifyDesktop && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+if (window.binifyDesktop) {
+  document.body.classList.add('desktop-app');
+  const control = document.querySelector('#notification-control'); const bell = document.querySelector('#notification-bell'); const menu = document.querySelector('#notification-menu'); const options = [...menu.querySelectorAll('button')];
+  control.hidden = false;
+  const applyPreferences = preferences => { bell.classList.toggle('on', preferences.notifications); bell.setAttribute('aria-label', preferences.notifications ? 'Notifications on - notification options' : 'Notifications off - notification options'); options.forEach(option => option.classList.toggle('active', (option.dataset.notifications === 'on') === preferences.notifications)); };
+  window.binifyDesktop.getPreferences().then(applyPreferences); window.binifyDesktop.onPreferencesChanged(applyPreferences);
+  bell.addEventListener('click', () => { menu.hidden = !menu.hidden; bell.setAttribute('aria-expanded', String(!menu.hidden)); });
+  options.forEach(option => option.addEventListener('click', () => { window.binifyDesktop.setNotifications(option.dataset.notifications === 'on'); menu.hidden = true; bell.setAttribute('aria-expanded', 'false'); }));
+}

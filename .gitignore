@@ -1,0 +1,10 @@
+# Private source material and local working files must never be published.
+*.pdf
+.codex/
+tmp/
+
+# Local preview and system files
+node_modules/
+dist/
+.DS_Store
+Thumbs.db
