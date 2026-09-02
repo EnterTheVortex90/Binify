@@ -11,7 +11,13 @@ function loadPreferences() { try { return { ...defaults, ...JSON.parse(fs.readFi
 function savePreferences(next) { preferences = { ...preferences, ...next }; fs.writeFileSync(storePath(), JSON.stringify(preferences, null, 2)); mainWindow?.webContents.send('preferences:changed', preferences); return preferences; }
 function dateKey(date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 function binLabels(types) { return types.map(type => bins[type].label).join(', '); }
-function notify(title, body, key) { if (!preferences.notifications || preferences.sentReminders[key]) return; new Notification({ title, body }).show(); savePreferences({ sentReminders: { ...preferences.sentReminders, [key]: true } }); }
+function flashReminder() {
+  // This is an app-owned cue when Windows has suppressed its normal notification banner.
+  mainWindow?.webContents.send('reminder:flash');
+  if (mainWindow?.isVisible() === false) mainWindow.flashFrame(true);
+  setTimeout(() => mainWindow?.flashFrame(false), 4_000);
+}
+function notify(title, body, key) { if (!preferences.notifications || preferences.sentReminders[key]) return; new Notification({ title, body, silent: false }).show(); flashReminder(); savePreferences({ sentReminders: { ...preferences.sentReminders, [key]: true } }); }
 function checkCollectionReminders() {
   const now = new Date(); const hour = now.getHours(); const today = schedule.find(item => item.date === dateKey(now));
   const tomorrow = new Date(now); tomorrow.setDate(tomorrow.getDate() + 1); const tomorrowItem = schedule.find(item => item.date === dateKey(tomorrow));

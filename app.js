@@ -46,6 +46,12 @@ if (window.binifyDesktop) {
   control.hidden = false;
   const applyPreferences = preferences => { bell.classList.toggle('on', preferences.notifications); bell.setAttribute('aria-label', preferences.notifications ? 'Notifications on - notification options' : 'Notifications off - notification options'); options.forEach(option => option.classList.toggle('active', (option.dataset.notifications === 'on') === preferences.notifications)); };
   window.binifyDesktop.getPreferences().then(applyPreferences); window.binifyDesktop.onPreferencesChanged(applyPreferences);
+  window.binifyDesktop.onReminderFlash(() => {
+    const widget = document.querySelector('.app-shell');
+    widget.classList.remove('reminder-flash');
+    void widget.offsetWidth;
+    widget.classList.add('reminder-flash');
+  });
   bell.addEventListener('click', () => { menu.hidden = !menu.hidden; bell.setAttribute('aria-expanded', String(!menu.hidden)); });
   options.forEach(option => option.addEventListener('click', () => { window.binifyDesktop.setNotifications(option.dataset.notifications === 'on'); menu.hidden = true; bell.setAttribute('aria-expanded', 'false'); }));
 }

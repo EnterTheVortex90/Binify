@@ -6,4 +6,5 @@ contextBridge.exposeInMainWorld('binifyDesktop', {
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
   onPreferencesChanged: callback => ipcRenderer.on('preferences:changed', (_event, preferences) => callback(preferences)),
   onUpdateStatus: callback => ipcRenderer.on('updates:status', (_event, status) => callback(status)),
+  onReminderFlash: callback => ipcRenderer.on('reminder:flash', () => callback()),
 });
