@@ -20,7 +20,8 @@ function setCalendarStatus(today) {
 }
 function render() {
   const now = new Date(); const today = new Date(now); today.setHours(0, 0, 0, 0);
-  const upcoming = schedule.filter(collection => collection.date >= today).slice(0, 4);
+  const collectionDayFinished = now.getHours() >= 12;
+  const upcoming = schedule.filter(collection => collection.date > today || (collection.date.getTime() === today.getTime() && !collectionDayFinished)).slice(0, 4);
   const next = upcoming[0];
   setCalendarStatus(today);
   if (!next) { document.querySelector('#next-collection').innerHTML = '<p class="next-date">Calendar needs updating</p><p class="countdown">There are no future collection dates available.</p>'; return; }
@@ -40,12 +41,14 @@ window.addEventListener('online', updateConnectionStatus);
 window.addEventListener('offline', updateConnectionStatus);
 updateConnectionStatus();
 function refreshForCurrentDay() { render(); updateConnectionStatus(); }
-function scheduleMidnightRefresh() {
-  const nextMidnight = new Date(); nextMidnight.setHours(24, 0, 2, 0);
-  setTimeout(() => { refreshForCurrentDay(); scheduleMidnightRefresh(); }, nextMidnight - new Date());
+function scheduleClockRefresh() {
+  const now = new Date(); const nextMidnight = new Date(now); nextMidnight.setHours(24, 0, 2, 0);
+  const nextNoon = new Date(now); nextNoon.setHours(12, 0, 2, 0); if (nextNoon <= now) nextNoon.setDate(nextNoon.getDate() + 1);
+  const nextRefresh = nextNoon < nextMidnight ? nextNoon : nextMidnight;
+  setTimeout(() => { refreshForCurrentDay(); scheduleClockRefresh(); }, nextRefresh - now);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshForCurrentDay(); });
-scheduleMidnightRefresh();
+scheduleClockRefresh();
 const updateBanner = document.querySelector('#update-banner'); const refreshButton = document.querySelector('#refresh-app');
 function showUpdateAvailable() { updateBanner.hidden = false; }
 refreshButton.addEventListener('click', async () => { refreshButton.disabled = true; const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.assign(`./?update=${Date.now()}`); });
