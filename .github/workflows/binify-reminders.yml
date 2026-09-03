@@ -1,0 +1,48 @@
+name: Binify collection reminders
+
+on:
+  schedule:
+    # A few minutes past the hour reduces the chance of GitHub's busiest scheduling window.
+    - cron: '12 18 * * *'
+      timezone: Europe/London
+    - cron: '12 7 * * *'
+      timezone: Europe/London
+  workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test notification now
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: notifications/package-lock.json
+      - run: npm ci --prefix notifications --ignore-scripts
+      - name: Send test notification
+        if: github.event_name == 'workflow_dispatch' && inputs.test
+        run: node notifications/send-reminder.cjs --test
+        env:
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      - name: Send evening reminder
+        if: github.event.schedule == '12 18 * * *'
+        run: node notifications/send-reminder.cjs --reminder=evening
+        env:
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+      - name: Send morning reminder
+        if: github.event.schedule == '12 7 * * *'
+        run: node notifications/send-reminder.cjs --reminder=morning
+        env:
+          PUSH_SUBSCRIPTION: ${{ secrets.PUSH_SUBSCRIPTION }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}

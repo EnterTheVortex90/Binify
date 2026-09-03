@@ -1,5 +1,10 @@
-const CACHE = 'my-bins-v6';
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './manifest.webmanifest', './icons/icon-192.svg', './icons/icon-512.svg'];
+const CACHE = 'my-bins-v7';
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './push-config.js', './manifest.webmanifest', './icons/icon-192.svg', './icons/icon-512.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => { if (event.request.method !== 'GET') return; event.respondWith(caches.match(event.request).then(cached => cached || fetch(event.request))); });
+self.addEventListener('push', event => {
+  const message = event.data?.json() || { title: 'Binify', body: 'You have a collection reminder.' };
+  event.waitUntil(self.registration.showNotification(message.title, { body: message.body, icon: './icons/icon-192.svg', badge: './icons/icon-192.svg', tag: message.tag || 'binify-reminder', data: { url: './' } }));
+});
+self.addEventListener('notificationclick', event => { event.notification.close(); event.waitUntil(clients.openWindow(event.notification.data?.url || './')); });

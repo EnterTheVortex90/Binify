@@ -55,3 +55,34 @@ if (window.binifyDesktop) {
   bell.addEventListener('click', () => { menu.hidden = !menu.hidden; bell.setAttribute('aria-expanded', String(!menu.hidden)); });
   options.forEach(option => option.addEventListener('click', () => { window.binifyDesktop.setNotifications(option.dataset.notifications === 'on'); menu.hidden = true; bell.setAttribute('aria-expanded', 'false'); }));
 }
+if (!window.binifyDesktop) {
+  const control = document.querySelector('#notification-control'); const bell = document.querySelector('#notification-bell'); const menu = document.querySelector('#notification-menu');
+  const isHomeScreenApp = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  const base64UrlToUint8Array = value => { const padded = `${value}${'='.repeat((4 - value.length % 4) % 4)}`.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(padded), char => char.charCodeAt(0)); };
+  const setMenu = (html, bind) => { menu.innerHTML = html; bind?.(); };
+  async function renderMobilePushMenu() {
+    if (!isHomeScreenApp()) { setMenu('<p>Binify reminders</p><div class="push-message"><strong>Add Binify to your Home Screen</strong><span>iPhone only allows Binify alerts from the installed app.</span></div>'); return; }
+    if (!('PushManager' in window) || !('serviceWorker' in navigator)) { setMenu('<p>Binify reminders</p><div class="push-message"><strong>Not supported here</strong><span>Update iOS, then open the installed Binify app.</span></div>'); return; }
+    const registration = await navigator.serviceWorker.ready;
+    const subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      setMenu('<p>Binify reminders</p><div class="push-message"><strong>Phone alerts enabled</strong><span>Copy the connection code once to finish the GitHub setup.</span></div><button id="copy-push-code" type="button"><strong>Copy connection code</strong><span>Private code for this phone only</span></button><textarea id="push-code" class="push-code" readonly aria-label="Binify connection code"></textarea>', () => {
+        const code = JSON.stringify(subscription);
+        document.querySelector('#push-code').value = code;
+        document.querySelector('#copy-push-code').addEventListener('click', async event => { await navigator.clipboard.writeText(code); event.currentTarget.querySelector('strong').textContent = 'Connection code copied'; });
+      });
+      return;
+    }
+    setMenu('<p>Binify reminders</p><button id="enable-push" type="button"><strong>Enable iPhone alerts</strong><span>18:12 night before · 07:12 collection day</span></button><div class="push-message"><span>You will be asked to allow notifications.</span></div>', () => document.querySelector('#enable-push').addEventListener('click', async event => {
+      const button = event.currentTarget; button.disabled = true; button.querySelector('strong').textContent = 'Enabling alerts…';
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Notifications were not allowed.');
+        await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToUint8Array(window.BinifyPushConfig.publicKey) });
+        await renderMobilePushMenu();
+      } catch (error) { button.disabled = false; button.querySelector('strong').textContent = error.message || 'Could not enable alerts'; }
+    }));
+  }
+  control.hidden = false;
+  bell.addEventListener('click', async () => { menu.hidden = !menu.hidden; bell.setAttribute('aria-expanded', String(!menu.hidden)); if (!menu.hidden) await renderMobilePushMenu(); });
+}
