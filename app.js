@@ -53,7 +53,7 @@ if (!window.binifyDesktop && 'serviceWorker' in navigator) {
   let hadController = Boolean(navigator.serviceWorker.controller);
   const checkPublishedVersion = async () => { try { const response = await fetch(`./mobile-version.js?check=${Date.now()}`, { cache: 'no-store' }); const text = await response.text(); const published = text.match(/BinifyMobileVersion\s*=\s*['\"]([^'\"]+)/)?.[1]; if (published && published !== window.BinifyMobileVersion) showUpdateAvailable(); } catch {} };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateAvailable(); hadController = true; });
-  window.addEventListener('load', async () => { const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }); if (registration.waiting) showUpdateAvailable(); registration.addEventListener('updatefound', () => { const worker = registration.installing; worker?.addEventListener('statechange', () => { if (worker.state === 'activated' && hadController) showUpdateAvailable(); }); }); registration.update().catch(() => {}); checkPublishedVersion(); });
+  window.addEventListener('load', async () => { const registration = await navigator.serviceWorker.register(`./sw.js?v=${window.BinifyMobileVersion}`, { updateViaCache: 'none' }); if (registration.waiting) showUpdateAvailable(); registration.addEventListener('updatefound', () => { const worker = registration.installing; worker?.addEventListener('statechange', () => { if (worker.state === 'activated' && hadController) showUpdateAvailable(); }); }); registration.update().catch(() => {}); checkPublishedVersion(); });
 }
 if (window.binifyDesktop) {
   document.body.classList.add('desktop-app');
