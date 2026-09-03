@@ -38,6 +38,13 @@ function updateConnectionStatus() { const status = document.querySelector('#conn
 window.addEventListener('online', updateConnectionStatus);
 window.addEventListener('offline', updateConnectionStatus);
 updateConnectionStatus();
+function refreshForCurrentDay() { render(); updateConnectionStatus(); }
+function scheduleMidnightRefresh() {
+  const nextMidnight = new Date(); nextMidnight.setHours(24, 0, 2, 0);
+  setTimeout(() => { refreshForCurrentDay(); scheduleMidnightRefresh(); }, nextMidnight - new Date());
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshForCurrentDay(); });
+scheduleMidnightRefresh();
 document.querySelector('#refresh-app').addEventListener('click', async () => { const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.reload(); });
 if (!window.binifyDesktop && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
 if (window.binifyDesktop) {
