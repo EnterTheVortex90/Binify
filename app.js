@@ -1,4 +1,5 @@
 const { bins, schedule: rawSchedule } = window.BinifySchedule;
+document.querySelector('#app-version').textContent = `Mobile v${window.BinifyMobileVersion || '1.0.0'}`;
 const schedule = rawSchedule.map(collection => ({ ...collection, date: new Date(`${collection.date}T00:00:00`) }));
 const format = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' });
