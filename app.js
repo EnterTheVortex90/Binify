@@ -46,8 +46,14 @@ function scheduleMidnightRefresh() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshForCurrentDay(); });
 scheduleMidnightRefresh();
-document.querySelector('#refresh-app').addEventListener('click', async () => { const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.reload(); });
-if (!window.binifyDesktop && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+const updateBanner = document.querySelector('#update-banner'); const refreshButton = document.querySelector('#refresh-app');
+function showUpdateAvailable() { updateBanner.hidden = false; }
+refreshButton.addEventListener('click', async () => { refreshButton.disabled = true; const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.reload(); });
+if (!window.binifyDesktop && 'serviceWorker' in navigator) {
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateAvailable(); hadController = true; });
+  window.addEventListener('load', async () => { const registration = await navigator.serviceWorker.register('./sw.js'); if (registration.waiting) showUpdateAvailable(); registration.addEventListener('updatefound', () => { const worker = registration.installing; worker?.addEventListener('statechange', () => { if (worker.state === 'activated' && hadController) showUpdateAvailable(); }); }); registration.update().catch(() => {}); });
+}
 if (window.binifyDesktop) {
   document.body.classList.add('desktop-app');
   const control = document.querySelector('#notification-control'); const bell = document.querySelector('#notification-bell'); const menu = document.querySelector('#notification-menu'); const options = [...menu.querySelectorAll('button')];
