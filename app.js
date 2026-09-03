@@ -73,11 +73,17 @@ if (!window.binifyDesktop) {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
     if (subscription) {
-      setMenu('<p>Binify reminders</p><div class="push-message"><strong>Phone alerts enabled</strong><span>Your connection code is hidden for privacy.</span></div><button id="copy-push-code" type="button"><strong>Copy connection code</strong><span>Only needed if you reconnect this phone</span></button><button id="toggle-push-code" type="button"><strong>Show connection code</strong><span>Keep this private</span></button><textarea id="push-code" class="push-code" readonly hidden aria-label="Binify connection code"></textarea>', () => {
-        const code = JSON.stringify(subscription);
+      const code = JSON.stringify(subscription);
+      const savedCode = localStorage.getItem('binify-push-connection');
+      const needsReconnect = Boolean(savedCode && savedCode !== code);
+      if (!savedCode) localStorage.setItem('binify-push-connection', code);
+      const message = needsReconnect
+        ? '<strong>Reconnect GitHub alerts</strong><span>This phone has a new connection code. Copy it and replace the PUSH_SUBSCRIPTION GitHub secret.</span>'
+        : '<strong>Phone alerts enabled</strong><span>Your connection code is hidden for privacy.</span>';
+      setMenu(`<p>Binify reminders</p><div class="push-message">${message}</div><button id="copy-push-code" type="button"><strong>Copy connection code</strong><span>${needsReconnect ? 'Then replace the GitHub secret' : 'Only needed if you reconnect this phone'}</span></button><button id="toggle-push-code" type="button"><strong>Show connection code</strong><span>Keep this private</span></button><textarea id="push-code" class="push-code" readonly hidden aria-label="Binify connection code"></textarea>`, () => {
         const codeField = document.querySelector('#push-code'); const toggle = document.querySelector('#toggle-push-code');
         codeField.value = code;
-        document.querySelector('#copy-push-code').addEventListener('click', async event => { await navigator.clipboard.writeText(code); event.currentTarget.querySelector('strong').textContent = 'Connection code copied'; });
+        document.querySelector('#copy-push-code').addEventListener('click', async event => { await navigator.clipboard.writeText(code); localStorage.setItem('binify-push-connection', code); event.currentTarget.querySelector('strong').textContent = needsReconnect ? 'New code copied' : 'Connection code copied'; });
         toggle.addEventListener('click', () => { const isHidden = codeField.hidden; codeField.hidden = !isHidden; toggle.querySelector('strong').textContent = isHidden ? 'Hide connection code' : 'Show connection code'; });
       });
       return;
