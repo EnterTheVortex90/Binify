@@ -48,11 +48,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 scheduleMidnightRefresh();
 const updateBanner = document.querySelector('#update-banner'); const refreshButton = document.querySelector('#refresh-app');
 function showUpdateAvailable() { updateBanner.hidden = false; }
-refreshButton.addEventListener('click', async () => { refreshButton.disabled = true; const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.reload(); });
+refreshButton.addEventListener('click', async () => { refreshButton.disabled = true; const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.assign(`./?update=${Date.now()}`); });
 if (!window.binifyDesktop && 'serviceWorker' in navigator) {
   let hadController = Boolean(navigator.serviceWorker.controller);
+  const checkPublishedVersion = async () => { try { const response = await fetch(`./mobile-version.js?check=${Date.now()}`, { cache: 'no-store' }); const text = await response.text(); const published = text.match(/BinifyMobileVersion\s*=\s*['\"]([^'\"]+)/)?.[1]; if (published && published !== window.BinifyMobileVersion) showUpdateAvailable(); } catch {} };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateAvailable(); hadController = true; });
-  window.addEventListener('load', async () => { const registration = await navigator.serviceWorker.register('./sw.js'); if (registration.waiting) showUpdateAvailable(); registration.addEventListener('updatefound', () => { const worker = registration.installing; worker?.addEventListener('statechange', () => { if (worker.state === 'activated' && hadController) showUpdateAvailable(); }); }); registration.update().catch(() => {}); });
+  window.addEventListener('load', async () => { const registration = await navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }); if (registration.waiting) showUpdateAvailable(); registration.addEventListener('updatefound', () => { const worker = registration.installing; worker?.addEventListener('statechange', () => { if (worker.state === 'activated' && hadController) showUpdateAvailable(); }); }); registration.update().catch(() => {}); checkPublishedVersion(); });
 }
 if (window.binifyDesktop) {
   document.body.classList.add('desktop-app');
