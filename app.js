@@ -66,10 +66,12 @@ if (!window.binifyDesktop) {
     const registration = await navigator.serviceWorker.ready;
     const subscription = await registration.pushManager.getSubscription();
     if (subscription) {
-      setMenu('<p>Binify reminders</p><div class="push-message"><strong>Phone alerts enabled</strong><span>Copy the connection code once to finish the GitHub setup.</span></div><button id="copy-push-code" type="button"><strong>Copy connection code</strong><span>Private code for this phone only</span></button><textarea id="push-code" class="push-code" readonly aria-label="Binify connection code"></textarea>', () => {
+      setMenu('<p>Binify reminders</p><div class="push-message"><strong>Phone alerts enabled</strong><span>Your connection code is hidden for privacy.</span></div><button id="copy-push-code" type="button"><strong>Copy connection code</strong><span>Only needed if you reconnect this phone</span></button><button id="toggle-push-code" type="button"><strong>Show connection code</strong><span>Keep this private</span></button><textarea id="push-code" class="push-code" readonly hidden aria-label="Binify connection code"></textarea>', () => {
         const code = JSON.stringify(subscription);
-        document.querySelector('#push-code').value = code;
+        const codeField = document.querySelector('#push-code'); const toggle = document.querySelector('#toggle-push-code');
+        codeField.value = code;
         document.querySelector('#copy-push-code').addEventListener('click', async event => { await navigator.clipboard.writeText(code); event.currentTarget.querySelector('strong').textContent = 'Connection code copied'; });
+        toggle.addEventListener('click', () => { const isHidden = codeField.hidden; codeField.hidden = !isHidden; toggle.querySelector('strong').textContent = isHidden ? 'Hide connection code' : 'Show connection code'; });
       });
       return;
     }
