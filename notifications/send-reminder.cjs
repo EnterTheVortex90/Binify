@@ -7,7 +7,7 @@ const subscription = process.env.PUSH_SUBSCRIPTION ? JSON.parse(process.env.PUSH
 const privateKey = process.env.VAPID_PRIVATE_KEY;
 const publicKey = 'BKWwleip6s9eiVY64m1rOd5R7STQfsETl0qhtAzFoXh26Mmqd7tWIeXvea80P2YWKArHCvAfFL5zlVWZTGK2spM';
 
-if (!subscription || !privateKey) throw new Error('Missing PUSH_SUBSCRIPTION or VAPID_PRIVATE_KEY GitHub secret.');
+if (!subscription || !privateKey) { console.log('Binify notification secrets are not connected yet; no notification sent.'); process.exit(0); }
 webpush.setVapidDetails('mailto:binify@users.noreply.github.com', publicKey, privateKey);
 
 function ukDate(offsetDays = 0) {
