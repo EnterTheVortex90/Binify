@@ -1,5 +1,5 @@
-const CACHE = 'my-bins-v18';
-const ASSETS = ['./', './index.html', './styles.css?v=1.0.5', './schedule-data.js?v=1.0.5', './app.js?v=1.0.5', './push-config.js?v=1.0.5', './mobile-version.js?v=1.0.5', './manifest.webmanifest?v=1.0.5', './icons/icon-192.svg', './icons/icon-512.svg'];
+const CACHE = 'my-bins-v19';
+const ASSETS = ['./', './index.html', './styles.css?v=1.0.7', './schedule-data.js?v=1.0.7', './app-logic.js?v=1.0.7', './app.js?v=1.0.7', './push-config.js?v=1.0.7', './mobile-version.js?v=1.0.7', './manifest.webmanifest?v=1.0.7', './icons/icon-192.svg', './icons/icon-512.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 async function networkFirst(request) {

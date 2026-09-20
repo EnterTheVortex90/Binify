@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { bins, schedule } = require('../schedule-data.js');
 
-let mainWindow; let tray; let isQuitting = false; let reminderTimer; let preferences;
+let mainWindow; let tray; let isQuitting = false; let reminderTimer; let preferences; let latestUpdateStatus = '';
 const APP_ID = 'com.enterthevortex90.binify';
 // Must be set before any window or toast notification is created. It matches the NSIS installer identity.
 app.setAppUserModelId(APP_ID);
@@ -37,14 +37,15 @@ function checkCollectionReminders() {
 function createWindow() {
   mainWindow = new BrowserWindow({ width: 385, height: 430, minWidth: 385, minHeight: 430, maxWidth: 385, maxHeight: 430, resizable: false, alwaysOnTop: true, show: false, autoHideMenuBar: true, backgroundColor: '#071411', icon: path.join(__dirname, '../build/icon.ico'), webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false } });
   mainWindow.loadFile(path.join(__dirname, '../index.html'));
+  mainWindow.webContents.on('did-finish-load', () => { if (latestUpdateStatus) mainWindow.webContents.send('updates:status', latestUpdateStatus); });
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('close', event => { if (!isQuitting) { event.preventDefault(); mainWindow.hide(); } });
 }
-function refreshTrayMenu() { if (!tray) return; tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show Binify', click: () => mainWindow.show() }, { type: 'separator' }, { label: 'Check for updates', click: () => checkForUpdates(true) }, { label: 'Quit Binify', click: () => { isQuitting = true; app.quit(); } }])); }
+function refreshTrayMenu() { if (!tray) return; tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Show Binify', click: () => mainWindow.show() }, { type: 'separator' }, { label: 'Check for updates', click: () => { mainWindow.show(); checkForUpdates(true); } }, { label: 'Quit Binify', click: () => { isQuitting = true; app.quit(); } }])); }
 function createTray() { tray = new Tray(path.join(__dirname, '../build/icon.ico')); tray.setToolTip('Binify - My Bin Collection'); tray.on('double-click', () => mainWindow.show()); refreshTrayMenu(); }
-function updateStatus(text) { mainWindow?.webContents.send('updates:status', text); }
+function updateStatus(text) { latestUpdateStatus = text; mainWindow?.webContents.send('updates:status', text); }
 function checkForUpdates(manual = false) { if (!app.isPackaged) { if (manual) updateStatus('Updates are available in installed releases.'); return; } autoUpdater.checkForUpdates().catch(() => { if (manual) updateStatus('Could not check for updates right now.'); }); }
-function configureUpdates() { autoUpdater.autoDownload = true; autoUpdater.autoInstallOnAppQuit = true; autoUpdater.on('checking-for-update', () => updateStatus('Checking for updates…')); autoUpdater.on('update-available', () => updateStatus('Downloading update…')); autoUpdater.on('update-downloaded', () => { updateStatus('Update ready - it will install when Binify closes.'); new Notification({ title: 'Binify update ready', body: 'The update will install when you close Binify.' }).show(); }); autoUpdater.on('error', () => updateStatus('Update check unavailable.')); }
+function configureUpdates() { autoUpdater.autoDownload = true; autoUpdater.autoInstallOnAppQuit = true; autoUpdater.on('checking-for-update', () => updateStatus('Checking for updates…')); autoUpdater.on('update-available', () => updateStatus('Downloading update…')); autoUpdater.on('update-not-available', () => updateStatus('Binify is up to date.')); autoUpdater.on('update-downloaded', () => { updateStatus('Update ready - choose Quit Binify from the tray to install it.'); new Notification({ title: 'Binify update ready', body: 'Choose Quit Binify from the tray to install the update.' }).show(); }); autoUpdater.on('error', () => updateStatus('Update check unavailable.')); }
 
 app.whenReady().then(() => {
   preferences = loadPreferences();

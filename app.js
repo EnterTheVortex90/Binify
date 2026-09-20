@@ -1,38 +1,44 @@
 const { bins, schedule: rawSchedule } = window.BinifySchedule;
+const { dayLabel, getUpcomingCollections, nextRefreshTime } = window.BinifyLogic;
 document.querySelector('#app-version').textContent = `Mobile v${window.BinifyMobileVersion || '1.0.0'}`;
 const schedule = rawSchedule.map(collection => ({ ...collection, date: new Date(`${collection.date}T00:00:00`) }));
 const format = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
 function binIcon(type) {
   const { colour, label } = bins[type];
   return `<svg class="bin-icon" viewBox="0 0 32 40" role="img" aria-label="${label} bin"><path d="M7 10h18l-1.8 24H8.8z" fill="${colour}" stroke="#ffffff" stroke-opacity=".72" stroke-width="1.5"/><path d="M5 7h22v4H5z" fill="${colour}" stroke="#ffffff" stroke-opacity=".78" stroke-width="1.5"/><path d="M13 5h6" stroke="#ffffff" stroke-opacity=".8" stroke-width="1.5" stroke-linecap="round"/><path d="M11 14v15M16 14v15M21 14v15" stroke="#ffffff" stroke-opacity=".23" stroke-width="1"/><circle cx="10.5" cy="35" r="2.5" fill="#d8e4df"/><circle cx="21.5" cy="35" r="2.5" fill="#d8e4df"/></svg>`;
 }
 function binPills(types, compact = false) { const labels = { food: 'Food', garden: 'Garden', general: 'General', glass: 'Glass', recycling: 'Recycle' }; return types.map(type => `<span class="bin-pill">${binIcon(type)}${compact ? labels[type] : bins[type].label}</span>`).join(''); }
 const lastCollectionDate = schedule.at(-1).date;
-function dayLabel(days, hour) { return days === 0 ? 'Collection day - bins should be out' : days === 1 && hour >= 18 ? 'Put your bins out tonight' : days === 1 ? 'Collection tomorrow' : `In ${days} days`; }
 function setCalendarStatus(today) {
   const status = document.querySelector('#calendar-status');
   const daysRemaining = Math.ceil((lastCollectionDate - today) / 86400000);
   status.className = 'calendar-status';
   if (daysRemaining < 0) { status.classList.add('expired'); status.textContent = 'This collection calendar has ended. Add the new calendar when it is available.'; }
   else if (daysRemaining <= 31) { status.classList.add('warning'); status.textContent = `Your calendar ends in ${daysRemaining} days. Add the next calendar when it is available.`; }
-  else status.textContent = 'Your current collection calendar runs until August 2027.';
+  else status.textContent = `Your current collection calendar runs until ${monthYear.format(lastCollectionDate)}.`;
 }
 function render() {
   const now = new Date(); const today = new Date(now); today.setHours(0, 0, 0, 0);
-  const collectionDayFinished = now.getHours() >= 12;
-  const upcoming = schedule.filter(collection => collection.date > today || (collection.date.getTime() === today.getTime() && !collectionDayFinished)).slice(0, 4);
+  const upcoming = getUpcomingCollections(schedule, now);
   const next = upcoming[0];
+  const card = document.querySelector('.next-card');
+  const upcomingList = document.querySelector('#upcoming-list');
+  const upcomingCount = document.querySelector('#upcoming-count');
+  const following = document.querySelector('#desktop-following');
+  const laterCollections = upcoming.slice(1, 3);
   setCalendarStatus(today);
+  document.querySelector('#bin-legend').innerHTML = Object.entries(bins).map(([type, bin]) => `<div class="legend-item">${binIcon(type)}<span>${bin.label}</span></div>`).join('');
+  upcomingList.innerHTML = laterCollections.map(({ date, types }) => `<article class="collection-row"><div class="date-box"><strong>${date.getDate()}</strong><span>${shortMonth.format(date)}</span></div><div class="row-content"><div class="bin-row">${types.map(binIcon).join('')}</div><p>${types.map(type => bins[type].label).join(' · ')}</p></div></article>`).join('');
+  upcomingCount.textContent = laterCollections.length === 0 ? 'No later collections' : laterCollections.length === 1 ? '1 later collection' : `${laterCollections.length} later collections`;
+  following.hidden = true;
+  following.innerHTML = '';
+  card.classList.remove('today', 'tomorrow', 'tonight');
   if (!next) { document.querySelector('#next-collection').innerHTML = '<p class="next-date">Calendar needs updating</p><p class="countdown">There are no future collection dates available.</p>'; return; }
   const days = Math.round((next.date - today) / 86400000);
-  const card = document.querySelector('.next-card');
-  card.classList.remove('today', 'tomorrow', 'tonight');
   if (days === 0) card.classList.add('today'); else if (days === 1 && now.getHours() >= 18) card.classList.add('tonight'); else if (days === 1) card.classList.add('tomorrow');
   document.querySelector('#next-collection').innerHTML = `<p class="next-date">${format.format(next.date)}</p><p class="countdown">${dayLabel(days, now.getHours())}</p><div class="bin-row">${binPills(next.types, Boolean(window.binifyDesktop))}</div>`;
-  document.querySelector('#upcoming-list').innerHTML = upcoming.slice(1, 3).map(({ date, types }) => `<article class="collection-row"><div class="date-box"><strong>${date.getDate()}</strong><span>${shortMonth.format(date)}</span></div><div class="row-content"><div class="bin-row">${types.map(binIcon).join('')}</div><p>${types.map(type => bins[type].label).join(' · ')}</p></div></article>`).join('');
-  document.querySelector('#bin-legend').innerHTML = Object.entries(bins).map(([type, bin]) => `<div class="legend-item">${binIcon(type)}<span>${bin.label}</span></div>`).join('');
-  const following = document.querySelector('#desktop-following');
   if (window.binifyDesktop && upcoming[1]) { following.hidden = false; following.innerHTML = `<p class="eyebrow">After that</p><div class="following-row"><strong>${format.format(upcoming[1].date)}</strong><div class="following-bins">${binPills(upcoming[1].types, true)}</div></div>`; }
 }
 render();
@@ -42,9 +48,8 @@ window.addEventListener('offline', updateConnectionStatus);
 updateConnectionStatus();
 function refreshForCurrentDay() { render(); updateConnectionStatus(); }
 function scheduleClockRefresh() {
-  const now = new Date(); const nextMidnight = new Date(now); nextMidnight.setHours(24, 0, 2, 0);
-  const nextNoon = new Date(now); nextNoon.setHours(12, 0, 2, 0); if (nextNoon <= now) nextNoon.setDate(nextNoon.getDate() + 1);
-  const nextRefresh = nextNoon < nextMidnight ? nextNoon : nextMidnight;
+  const now = new Date();
+  const nextRefresh = nextRefreshTime(now);
   setTimeout(() => { refreshForCurrentDay(); scheduleClockRefresh(); }, nextRefresh - now);
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshForCurrentDay(); });
@@ -61,6 +66,7 @@ if (!window.binifyDesktop && 'serviceWorker' in navigator) {
 if (window.binifyDesktop) {
   document.body.classList.add('desktop-app');
   const control = document.querySelector('#notification-control'); const bell = document.querySelector('#notification-bell'); const menu = document.querySelector('#notification-menu'); const options = [...menu.querySelectorAll('button')];
+  const desktopUpdateStatus = document.querySelector('#desktop-update-status'); let updateStatusTimer;
   control.hidden = false;
   const applyPreferences = preferences => { bell.classList.toggle('on', preferences.notifications); bell.setAttribute('aria-label', preferences.notifications ? 'Notifications on - notification options' : 'Notifications off - notification options'); options.forEach(option => option.classList.toggle('active', (option.dataset.notifications === 'on') === preferences.notifications)); };
   window.binifyDesktop.getPreferences().then(applyPreferences); window.binifyDesktop.onPreferencesChanged(applyPreferences);
@@ -69,6 +75,12 @@ if (window.binifyDesktop) {
     widget.classList.remove('reminder-flash');
     void widget.offsetWidth;
     widget.classList.add('reminder-flash');
+  });
+  window.binifyDesktop.onUpdateStatus(status => {
+    clearTimeout(updateStatusTimer);
+    desktopUpdateStatus.textContent = status;
+    desktopUpdateStatus.hidden = false;
+    if (!status.includes('Downloading') && !status.includes('Quit Binify')) updateStatusTimer = setTimeout(() => { desktopUpdateStatus.hidden = true; }, 6_000);
   });
   bell.addEventListener('click', () => { menu.hidden = !menu.hidden; bell.setAttribute('aria-expanded', String(!menu.hidden)); });
   options.forEach(option => option.addEventListener('click', () => { window.binifyDesktop.setNotifications(option.dataset.notifications === 'on'); menu.hidden = true; bell.setAttribute('aria-expanded', 'false'); }));
@@ -87,14 +99,34 @@ if (!window.binifyDesktop) {
       const code = JSON.stringify(subscription);
       const savedCode = localStorage.getItem('binify-push-connection');
       const needsReconnect = Boolean(savedCode && savedCode !== code);
-      if (!savedCode) localStorage.setItem('binify-push-connection', code);
+      const needsSetup = !savedCode;
       const message = needsReconnect
-        ? '<strong>Reconnect GitHub alerts</strong><span>This phone has a new connection code. Copy it and replace the PUSH_SUBSCRIPTION GitHub secret.</span>'
-        : '<strong>Phone alerts enabled</strong><span>Your connection code is hidden for privacy.</span>';
-      setMenu(`<p>Binify reminders</p><div class="push-message">${message}</div><button id="copy-push-code" type="button"><strong>Copy connection code</strong><span>${needsReconnect ? 'Then replace the GitHub secret' : 'Only needed if you reconnect this phone'}</span></button><button id="toggle-push-code" type="button"><strong>Show connection code</strong><span>Keep this private</span></button><textarea id="push-code" class="push-code" readonly hidden aria-label="Binify connection code"></textarea>`, () => {
-        const codeField = document.querySelector('#push-code'); const toggle = document.querySelector('#toggle-push-code');
+        ? '<strong>Reconnect GitHub alerts</strong><span>This iPhone has a new connection code. Copy it and replace the PUSH_SUBSCRIPTION GitHub secret.</span>'
+        : needsSetup
+          ? '<strong>Connect GitHub alerts</strong><span>Your iPhone is ready. Copy its connection code and save it as the PUSH_SUBSCRIPTION GitHub secret.</span>'
+          : '<strong>iPhone subscription active</strong><span>The current connection code has been copied for use by GitHub.</span>';
+      const copyHint = needsReconnect
+        ? 'Then replace the GitHub secret'
+        : needsSetup
+          ? 'Then add it to the GitHub secret'
+          : 'Copy again if GitHub needs updating';
+      setMenu(`<p>Binify reminders</p><div class="push-message" aria-live="polite">${message}</div><button id="copy-push-code" type="button"><strong>Copy connection code</strong><span>${copyHint}</span></button><button id="toggle-push-code" type="button"><strong>Show connection code</strong><span>Keep this private</span></button><textarea id="push-code" class="push-code" readonly hidden aria-label="Binify connection code"></textarea>`, () => {
+        const codeField = document.querySelector('#push-code'); const copyButton = document.querySelector('#copy-push-code'); const toggle = document.querySelector('#toggle-push-code');
         codeField.value = code;
-        document.querySelector('#copy-push-code').addEventListener('click', async event => { await navigator.clipboard.writeText(code); localStorage.setItem('binify-push-connection', code); event.currentTarget.querySelector('strong').textContent = needsReconnect ? 'New code copied' : 'Connection code copied'; });
+        copyButton.addEventListener('click', async () => {
+          copyButton.disabled = true;
+          try {
+            await navigator.clipboard.writeText(code);
+            localStorage.setItem('binify-push-connection', code);
+            copyButton.querySelector('strong').textContent = needsReconnect ? 'New code copied' : 'Connection code copied';
+            copyButton.querySelector('span').textContent = 'Update the PUSH_SUBSCRIPTION GitHub secret if needed';
+          } catch {
+            copyButton.querySelector('strong').textContent = 'Could not copy code';
+            copyButton.querySelector('span').textContent = 'Show the code and copy it manually';
+          } finally {
+            copyButton.disabled = false;
+          }
+        });
         toggle.addEventListener('click', () => { const isHidden = codeField.hidden; codeField.hidden = !isHidden; toggle.querySelector('strong').textContent = isHidden ? 'Hide connection code' : 'Show connection code'; });
       });
       return;
