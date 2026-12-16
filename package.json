@@ -1,6 +1,6 @@
 {
   "name": "binify",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Personal bin collection companion for Windows.",
   "author": "Binify",
   "main": "desktop/main.cjs",

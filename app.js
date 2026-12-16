@@ -1,7 +1,8 @@
 const { bins, schedule: rawSchedule } = window.BinifySchedule;
 const { dayLabel, getUpcomingCollections, nextRefreshTime } = window.BinifyLogic;
 document.querySelector('#app-version').textContent = `Mobile v${window.BinifyMobileVersion || '1.0.0'}`;
-const schedule = rawSchedule.map(collection => ({ ...collection, date: new Date(`${collection.date}T00:00:00`) }));
+const schedule = rawSchedule.map(collection => ({ ...collection, date: new Date(`${collection.date}T00:00:00`), originalDate: collection.originalDate ? new Date(`${collection.originalDate}T00:00:00`) : undefined }));
+function revisionNote(collection) { return collection.revised ? `<p class="revision-note">Bank holiday revision: originally ${format.format(collection.originalDate)} → revised to ${format.format(collection.date)}${collection.note && collection.note.includes('Garden') ? ' · Garden waste: no service, next collection 20 January 2027' : ''}</p>` : ''; }
 const format = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' });
 const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
@@ -30,7 +31,7 @@ function render() {
   const laterCollections = upcoming.slice(1, 3);
   setCalendarStatus(today);
   document.querySelector('#bin-legend').innerHTML = Object.entries(bins).map(([type, bin]) => `<div class="legend-item">${binIcon(type)}<span>${bin.label}</span></div>`).join('');
-  upcomingList.innerHTML = laterCollections.map(({ date, types }) => `<article class="collection-row"><div class="date-box"><strong>${date.getDate()}</strong><span>${shortMonth.format(date)}</span></div><div class="row-content"><div class="bin-row">${types.map(binIcon).join('')}</div><p>${types.map(type => bins[type].label).join(' · ')}</p></div></article>`).join('');
+  upcomingList.innerHTML = laterCollections.map(collection => { const { date, types } = collection; return `<article class="collection-row"><div class="date-box"><strong>${date.getDate()}</strong><span>${shortMonth.format(date)}</span></div><div class="row-content"><div class="bin-row">${types.map(binIcon).join('')}</div><p>${types.map(type => bins[type].label).join(' · ')}</p>${revisionNote(collection)}</div></article>`; }).join('');
   upcomingCount.textContent = laterCollections.length === 0 ? 'No later collections' : laterCollections.length === 1 ? '1 later collection' : `${laterCollections.length} later collections`;
   following.hidden = true;
   following.innerHTML = '';
@@ -38,8 +39,8 @@ function render() {
   if (!next) { document.querySelector('#next-collection').innerHTML = '<p class="next-date">Calendar needs updating</p><p class="countdown">There are no future collection dates available.</p>'; return; }
   const days = Math.round((next.date - today) / 86400000);
   if (days === 0) card.classList.add('today'); else if (days === 1 && now.getHours() >= 18) card.classList.add('tonight'); else if (days === 1) card.classList.add('tomorrow');
-  document.querySelector('#next-collection').innerHTML = `<p class="next-date">${format.format(next.date)}</p><p class="countdown">${dayLabel(days, now.getHours())}</p><div class="bin-row">${binPills(next.types, Boolean(window.binifyDesktop))}</div>`;
-  if (window.binifyDesktop && upcoming[1]) { following.hidden = false; following.innerHTML = `<p class="eyebrow">After that</p><div class="following-row"><strong>${format.format(upcoming[1].date)}</strong><div class="following-bins">${binPills(upcoming[1].types, true)}</div></div>`; }
+  document.querySelector('#next-collection').innerHTML = `<p class="next-date">${format.format(next.date)}</p><p class="countdown">${dayLabel(days, now.getHours())}</p>${revisionNote(next)}<div class="bin-row">${binPills(next.types, Boolean(window.binifyDesktop))}</div>`;
+  if (window.binifyDesktop && upcoming[1]) { following.hidden = false; following.innerHTML = `<p class="eyebrow">After that</p><div class="following-row"><strong>${format.format(upcoming[1].date)}</strong>${revisionNote(upcoming[1])}<div class="following-bins">${binPills(upcoming[1].types, true)}</div></div>`; }
 }
 render();
 function updateConnectionStatus() { const status = document.querySelector('#connection-status'); const online = navigator.onLine; status.className = `connection-status${online ? '' : ' offline'}`; status.textContent = online ? 'Online - calendar available offline' : 'Offline - using saved calendar'; }

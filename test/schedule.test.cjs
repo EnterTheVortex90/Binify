@@ -40,3 +40,17 @@ test('the next screen refresh covers 18:00, midnight, and noon', () => {
   assert.equal(nextRefreshTime(new Date(2026, 8, 22, 18, 1)).getTime(), new Date(2026, 8, 23, 0, 0, 2).getTime());
   assert.equal(nextRefreshTime(new Date(2026, 8, 23, 8, 0)).getTime(), new Date(2026, 8, 23, 12, 0, 2).getTime());
 });
+
+test('Christmas bank holiday revisions keep original and revised dates', () => {
+  const byDate = Object.fromEntries(rawSchedule.map(c=>[c.date,c]));
+  assert.deepEqual(byDate['2026-12-23'].types, ['food','garden','general']);
+  assert.equal(byDate['2026-12-30'], undefined);
+  assert.equal(byDate['2026-12-31'].originalDate, '2026-12-30');
+  assert.deepEqual(byDate['2026-12-31'].types, ['food','recycling']);
+  assert.equal(byDate['2027-01-06'], undefined);
+  assert.equal(byDate['2027-01-07'].originalDate, '2027-01-06');
+  assert.deepEqual(byDate['2027-01-07'].types, ['food','general']);
+  assert.match(byDate['2027-01-07'].note, /Garden waste: no service/);
+  assert.deepEqual(byDate['2027-01-13'].types, ['food','glass','recycling']);
+  assert.deepEqual(byDate['2027-01-20'].types, ['food','garden','general']);
+});

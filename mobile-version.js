@@ -1,2 +1,2 @@
 // Bump this for every published mobile app update.
-window.BinifyMobileVersion = '1.0.7';
+window.BinifyMobileVersion = '1.0.8';
