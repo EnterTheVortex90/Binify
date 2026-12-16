@@ -18,7 +18,7 @@ function ukDate(offsetDays = 0) {
 }
 function label(types) { return types.map(type => bins[type].label).join(', '); }
 function prettyDate(date) { return new Intl.DateTimeFormat('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${date}T00:00:00Z`)); }
-function revisionText(collection) { return collection.revised ? ` Bank holiday revision: originally ${prettyDate(collection.originalDate)}, revised to ${prettyDate(collection.date)}.${collection.note?.includes('Garden') ? ' Garden waste: no service, next collection 20 January 2027.' : ''}` : ''; }
+function revisionText(collection) { return collection.revised ? ` Bank holiday change.${collection.note?.includes('Garden') ? ' Garden waste: no service, next collection 20 January 2027.' : ''}` : ''; }
 
 let payload;
 if (isTest) payload = { title: 'Binify notifications are working', body: 'Your bin collection reminders are connected.', tag: 'binify-test' };
@@ -27,7 +27,7 @@ else {
   const collection = schedule.find(item => item.date === date);
   const revisedTomorrowOriginal = reminder === 'evening' ? schedule.find(item => item.originalDate === date) : null;
   if (!collection && revisedTomorrowOriginal) {
-    payload = { title: 'Binify: bank holiday revision', body: `${label(revisedTomorrowOriginal.types)} was originally due ${prettyDate(revisedTomorrowOriginal.originalDate)}, revised to ${prettyDate(revisedTomorrowOriginal.date)} — do not put bins out tonight.${revisedTomorrowOriginal.note?.includes('Garden') ? ' Garden waste: no service, next collection 20 January 2027.' : ''}`, tag: `binify-revision-${revisedTomorrowOriginal.originalDate}` };
+    payload = { title: 'Binify: bank holiday change', body: `Bank holiday change: ${label(revisedTomorrowOriginal.types)} collection ${prettyDate(revisedTomorrowOriginal.date)} — do not put bins out tonight.${revisedTomorrowOriginal.note?.includes('Garden') ? ' Garden waste: no service, next collection 20 January 2027.' : ''}`, tag: `binify-revision-${revisedTomorrowOriginal.originalDate}` };
   } else {
     if (!collection) { console.log(`No collection due for ${date}; no notification sent.`); process.exit(0); }
     payload = reminder === 'evening'
