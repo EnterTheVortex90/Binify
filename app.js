@@ -2,15 +2,17 @@ const { bins, schedule: rawSchedule } = window.BinifySchedule;
 const { dayLabel, getUpcomingCollections, nextRefreshTime } = window.BinifyLogic;
 document.querySelector('#app-version').textContent = `Mobile v${window.BinifyMobileVersion || '1.0.0'}`;
 const schedule = rawSchedule.map(collection => ({ ...collection, date: new Date(`${collection.date}T00:00:00`), originalDate: collection.originalDate ? new Date(`${collection.originalDate}T00:00:00`) : undefined }));
-function revisionNote(collection) { return collection.revised ? `<p class="revision-note">Bank holiday revision: originally ${format.format(collection.originalDate)} → revised to ${format.format(collection.date)}${collection.note && collection.note.includes('Garden') ? ' · Garden waste: no service, next collection 20 January 2027' : ''}</p>` : ''; }
-const format = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+function revisionNote(collection) { return collection.revised ? `<p class="revision-note"><svg class="clock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Bank holiday change</p>` : ''; }
+function gardenNote(collection) { return collection.note && collection.note.includes('Garden waste: no service') ? '<p class="garden-note"><span class="info-icon" aria-hidden="true">i</span>No garden waste collection</p>' : ''; }
+const format = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+const shortWeekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
 const shortMonth = new Intl.DateTimeFormat('en-GB', { month: 'short' });
 const monthYear = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
 function binIcon(type) {
-  const { colour, label } = bins[type];
-  return `<svg class="bin-icon" viewBox="0 0 32 40" role="img" aria-label="${label} bin"><path d="M7 10h18l-1.8 24H8.8z" fill="${colour}" stroke="#ffffff" stroke-opacity=".72" stroke-width="1.5"/><path d="M5 7h22v4H5z" fill="${colour}" stroke="#ffffff" stroke-opacity=".78" stroke-width="1.5"/><path d="M13 5h6" stroke="#ffffff" stroke-opacity=".8" stroke-width="1.5" stroke-linecap="round"/><path d="M11 14v15M16 14v15M21 14v15" stroke="#ffffff" stroke-opacity=".23" stroke-width="1"/><circle cx="10.5" cy="35" r="2.5" fill="#d8e4df"/><circle cx="21.5" cy="35" r="2.5" fill="#d8e4df"/></svg>`;
+  const { label } = bins[type];
+  return `<svg class="bin-icon" viewBox="0 0 32 40" role="img" aria-label="${label} bin" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5h6"/><path d="M5 9h22"/><path d="M8 9l1.6 25h12.8L24 9"/><path d="M12 15v13M16 15v13M20 15v13" stroke-opacity=".55"/></svg>`;
 }
-function binPills(types, compact = false) { const labels = { food: 'Food', garden: 'Garden', general: 'General', glass: 'Glass', recycling: 'Recycle' }; return types.map(type => `<span class="bin-pill">${binIcon(type)}${compact ? labels[type] : bins[type].label}</span>`).join(''); }
+function binPills(types, compact = false) { const labels = { food: 'Food', garden: 'Garden', general: 'General', glass: 'Glass', recycling: 'Recycle' }; return types.map(type => `<span class="bin-pill" data-type="${type}">${binIcon(type)}${compact ? labels[type] : bins[type].label}</span>`).join(''); }
 const lastCollectionDate = schedule.at(-1).date;
 function setCalendarStatus(today) {
   const status = document.querySelector('#calendar-status');
@@ -31,7 +33,7 @@ function render() {
   const laterCollections = upcoming.slice(1, 3);
   setCalendarStatus(today);
   document.querySelector('#bin-legend').innerHTML = Object.entries(bins).map(([type, bin]) => `<div class="legend-item">${binIcon(type)}<span>${bin.label}</span></div>`).join('');
-  upcomingList.innerHTML = laterCollections.map(collection => { const { date, types } = collection; return `<article class="collection-row"><div class="date-box"><strong>${date.getDate()}</strong><span>${shortMonth.format(date)}</span></div><div class="row-content"><div class="bin-row">${types.map(binIcon).join('')}</div><p>${types.map(type => bins[type].label).join(' · ')}</p>${revisionNote(collection)}</div></article>`; }).join('');
+  upcomingList.innerHTML = laterCollections.map(collection => { const { date, types } = collection; return `<article class="collection-row"><div class="date-box"><span>${shortWeekday.format(date)}</span><strong>${date.getDate()} ${shortMonth.format(date)}</strong></div><div class="row-content"><p>${types.map(type => bins[type].label).join(' · ')}</p>${revisionNote(collection)}</div><span class="chevron" aria-hidden="true">\u203a</span></article>`; }).join('') + laterCollections.map(gardenNote).join('');
   upcomingCount.textContent = laterCollections.length === 0 ? 'No later collections' : laterCollections.length === 1 ? '1 later collection' : `${laterCollections.length} later collections`;
   following.hidden = true;
   following.innerHTML = '';
@@ -39,7 +41,7 @@ function render() {
   if (!next) { document.querySelector('#next-collection').innerHTML = '<p class="next-date">Calendar needs updating</p><p class="countdown">There are no future collection dates available.</p>'; return; }
   const days = Math.round((next.date - today) / 86400000);
   if (days === 0) card.classList.add('today'); else if (days === 1 && now.getHours() >= 18) card.classList.add('tonight'); else if (days === 1) card.classList.add('tomorrow');
-  document.querySelector('#next-collection').innerHTML = `<p class="next-date">${format.format(next.date)}</p><p class="countdown">${dayLabel(days, now.getHours())}</p>${revisionNote(next)}<div class="bin-row">${binPills(next.types, Boolean(window.binifyDesktop))}</div>`;
+  document.querySelector('#next-collection').innerHTML = `<p class="next-date">${format.format(next.date)}</p>${days <= 1 ? `<p class="countdown">${dayLabel(days, now.getHours())}</p>` : ''}${revisionNote(next)}<div class="bin-row">${binPills(next.types, Boolean(window.binifyDesktop))}</div>${gardenNote(next)}`;
   if (window.binifyDesktop && upcoming[1]) { following.hidden = false; following.innerHTML = `<p class="eyebrow">After that</p><div class="following-row"><strong>${format.format(upcoming[1].date)}</strong>${revisionNote(upcoming[1])}<div class="following-bins">${binPills(upcoming[1].types, true)}</div></div>`; }
 }
 render();
@@ -59,9 +61,9 @@ const updateBanner = document.querySelector('#update-banner'); const refreshButt
 function showUpdateAvailable() { updateBanner.hidden = false; }
 refreshButton.addEventListener('click', async () => { refreshButton.disabled = true; const registration = await navigator.serviceWorker?.getRegistration(); await registration?.update(); window.location.assign(`./?update=${Date.now()}`); });
 if (!window.binifyDesktop && 'serviceWorker' in navigator) {
-  let hadController = Boolean(navigator.serviceWorker.controller);
+  const hadController = Boolean(navigator.serviceWorker.controller);
   const checkPublishedVersion = async () => { try { const response = await fetch(`./mobile-version.js?check=${Date.now()}`, { cache: 'no-store' }); const text = await response.text(); const published = text.match(/BinifyMobileVersion\s*=\s*['\"]([^'\"]+)/)?.[1]; if (published && published !== window.BinifyMobileVersion) showUpdateAvailable(); } catch {} };
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateAvailable(); hadController = true; });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) showUpdateAvailable(); });
   window.addEventListener('load', async () => { const registration = await navigator.serviceWorker.register(`./sw.js?v=${window.BinifyMobileVersion}`, { updateViaCache: 'none' }); if (registration.waiting) showUpdateAvailable(); registration.addEventListener('updatefound', () => { const worker = registration.installing; worker?.addEventListener('statechange', () => { if (worker.state === 'activated' && hadController) showUpdateAvailable(); }); }); registration.update().catch(() => {}); checkPublishedVersion(); });
 }
 if (window.binifyDesktop) {
